@@ -30,8 +30,10 @@ export default function ResultView({ result, qa, isLoading, liveSteps, reportUrl
   const sources = result.evidence?.sources ?? [];
   const { docOf } = useMemo(() => groupSources(sources, explanation), [sources, explanation]);
 
+  // The questions ended and even the top condition is unlikely: don't present a "most likely" one.
+  const low = !!result.progress?.lowConfidence;
   const lead = candidates[0];
-  const others = candidates.slice(1);
+  const others = low ? candidates : candidates.slice(1);
   const [otherId, setOtherId] = useState<string>('');
   const [testId, setTestId] = useState<string>('');
   const shortlist = explanation.filter((e) => e.sections.some((s) => s.contentType === 'confirmatory_tests'));
@@ -95,17 +97,17 @@ export default function ResultView({ result, qa, isLoading, liveSteps, reportUrl
   const nav: { id: View; label: string }[] = [
     { id: 'summary', label: 'Summary' },
     { id: 'tests', label: 'Recommended tests' },
-    { id: 'others', label: 'Other likely conditions' },
+    { id: 'others', label: low ? 'Closest matches' : 'Other likely conditions' },
   ];
 
   return (
     <div className="result">
       <div className="result-top">
         <div>
-          <div className="result-kicker">Most likely</div>
-          <h2 className="result-lead">{lead?.name ?? 'Result'}</h2>
+          <div className="result-kicker">{low ? 'Result' : 'Most likely'}</div>
+          <h2 className="result-lead">{low ? 'No condition clearly stands out' : lead?.name ?? 'Result'}</h2>
         </div>
-        {lead && <div className="result-pct">{pct(lead.probability)}</div>}
+        {lead && !low && <div className="result-pct">{pct(lead.probability)}</div>}
       </div>
 
       <nav className="result-nav" aria-label="Result sections">
@@ -120,12 +122,12 @@ export default function ResultView({ result, qa, isLoading, liveSteps, reportUrl
           </button>
         )}
         {reportUrl ? (
-          <a className="rbtn rbtn--end" href={reportUrl} download>
-            Download PDF
+          <a className="rbtn rbtn--end" href={reportUrl} download title="Download a PDF report of this case">
+            Download report (PDF)
           </a>
         ) : (
-          <button className="rbtn rbtn--end" onClick={() => window.print()} type="button">
-            Print / save as PDF
+          <button className="rbtn rbtn--end" onClick={() => window.print()} type="button" title="Print this case or save it as a PDF report">
+            Print or save report (PDF)
           </button>
         )}
       </nav>
@@ -133,9 +135,32 @@ export default function ResultView({ result, qa, isLoading, liveSteps, reportUrl
       <div className="result-body">
         {view === 'summary' && (
           <>
-            {lead && infoBlocks(leadId)}
-            {!infoOf(leadId) && <p className="result-muted">No summary could be prepared for this condition.</p>}
-            {others.length > 0 && (
+            {low && lead && (
+              <>
+                <div className="result-block result-lowconf">
+                  <h3>What this means</h3>
+                  <RichText
+                    text={`Based on your answers, none of the ${candidates.length} conditions in this assessment is a likely match. Even the highest-ranked, **${lead.name}** (${pct(lead.probability)}), is well below the level at which a result can be relied on.\n\nThis does not rule out illness. If the fever continues, keeps returning, or comes with warning signs such as persistent vomiting, severe abdominal pain, bleeding, breathlessness or confusion, please be assessed by a doctor in person.`}
+                  />
+                </div>
+                <div className="result-block">
+                  <h3>Closest matches, all with a low likelihood</h3>
+                  <ul className="others-list">
+                    {candidates.slice(0, 3).map((c) => (
+                      <li key={c.id}>
+                        <button type="button" onClick={() => { setOtherId(c.id); setView('others'); }}>
+                          <span>{c.name}</span>
+                          <b>{pct(c.probability)}</b>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
+            {!low && lead && infoBlocks(leadId)}
+            {!low && !infoOf(leadId) && <p className="result-muted">No summary could be prepared for this condition.</p>}
+            {!low && others.length > 0 && (
               <p className="result-also">
                 Also possible:{' '}
                 {others.slice(0, 3).map((c, i) => (
@@ -155,6 +180,7 @@ export default function ResultView({ result, qa, isLoading, liveSteps, reportUrl
 
         {view === 'tests' && (
           <>
+            {low && <p className="result-muted">These tests are listed for the closest matches only. The likelihood of each is low.</p>}
             {shortlist.length > 1 && (
               <div className="result-tabs" role="tablist">
                 {shortlist.map((e) => (

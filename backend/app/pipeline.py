@@ -82,8 +82,14 @@ def _remaining(s: Session) -> int:
     return max(1, sum(1 for p in s.posterior.values() if p >= config.REMAINING_FLOOR))
 
 
+def is_low_confidence(s: Session) -> bool:
+    """The case has ended and no condition reached the low-confidence threshold."""
+    return bool(s.stop_reason) and bool(s.posterior) and max(s.posterior.values()) < config.LOW_CONFIDENCE_THRESHOLD
+
+
 def _progress(s: Session, remaining: Optional[int] = None) -> CaseProgress:
     return CaseProgress(
+        low_confidence=is_low_confidence(s),
         questions_asked=len(s.asked),
         max_questions=config.MAX_QUESTIONS,
         candidates_remaining=remaining if remaining is not None else _remaining(s),
@@ -454,7 +460,12 @@ def _final_reply(s: Session, stop: str, has_summary: bool, has_tests: bool) -> s
     ranked = sorted(s.posterior.items(), key=lambda kv: kv[1], reverse=True)[: config.SHORTLIST_SIZE]
     names = [f"**{condition_name(c)}** ({_fmt_pct(p)})" for c, p in ranked]
     joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    lines = [f"{STOP_TEXT[stop]} The most likely conditions are {joined}."]
+    if is_low_confidence(s):
+        lines = [f"{STOP_TEXT[stop]} None of the {len(CONDITIONS)} conditions stands out as a likely match for these answers. "
+                 f"The closest are {joined}, but the likelihood of each is low. "
+                 "This does not rule out illness: please see a doctor if the fever continues or you feel worse."]
+    else:
+        lines = [f"{STOP_TEXT[stop]} The most likely conditions are {joined}."]
     if has_summary and has_tests:
         lines.append(
             "Below is a short summary of each condition and the tests recommended to confirm the likely "

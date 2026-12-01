@@ -14,7 +14,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .conditions import condition_name
-from .pipeline import ANSWER_LABEL
+from .pipeline import ANSWER_LABEL, is_low_confidence
 from .session import Session
 
 _FONT_DIRS = [
@@ -77,7 +77,14 @@ def build_pdf(s: Session) -> bytes:
     ]
 
     # ranking
-    story.append(Paragraph("Most likely conditions", h2))
+    low = is_low_confidence(s)
+    story.append(Paragraph("Closest matches" if low else "Most likely conditions", h2))
+    if low:
+        story.append(Paragraph(
+            c("None of the conditions stands out as a likely match for these answers; the likelihood of each is low. "
+              "This does not rule out illness. A doctor should assess the patient if the fever continues or worsens."),
+            body))
+        story.append(Spacer(1, 4))
     rows = [["Condition", "Probability"]]
     for cid, p in sorted(s.posterior.items(), key=lambda kv: kv[1], reverse=True):
         mark = "  (shortlisted)" if cid in s.shortlist else ""

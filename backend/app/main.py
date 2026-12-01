@@ -5,6 +5,7 @@ Every route is mounted twice, at "/" and at "/api", so it works both behind the 
 """
 import json
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -108,14 +109,17 @@ def search(req: SearchRequest):
 
 
 @router.get("/kb-docs/{filename}/content")
-def kb_doc_content(filename: str):
+def kb_doc_content(filename: str, pages: Optional[str] = None):
+    """Text of a guideline. Pass ?pages=3-5 (or 14,16) to read only the cited pages, which is fast."""
     try:
-        text = kb_files.document_text(filename)
+        doc = kb_files.document_text(filename, kb_files.parse_pages(pages) or None)
     except ImportError:
         raise HTTPException(501, "pypdf is not installed.")
-    if text is None:
+    except Exception:
+        raise HTTPException(422, "This PDF could not be read.")
+    if doc is None:
         raise HTTPException(404, "Document not found.")
-    return {"text": text}
+    return doc
 
 
 @router.get("/kb-docs/{filename}")

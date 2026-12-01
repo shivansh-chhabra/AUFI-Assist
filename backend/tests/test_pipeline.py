@@ -102,6 +102,7 @@ def test_full_flow_stops_on_confidence_then_fixed_summaries(mp):
         assert e.sections[0].citations and set(e.sections[0].citations) <= ids
     assert r.evidence.sources[0].disease == "Dengue" and r.evidence.chunk_count == 0
     assert "summary of each condition" in r.reply and "test protocol" in r.reply
+    assert not r.progress.low_confidence and "most likely conditions" in r.reply
     assert s.finished
 
 
@@ -112,6 +113,28 @@ def test_question_limit_at_12(mp):
     while r.question:
         r = answer_yes(s, r); n += 1
     assert n == 12 and r.progress.stop_reason == "question_limit" and r.progress.questions_asked == 12
+
+
+def test_flat_result_says_no_condition_stands_out(mp):
+    FakeScorer(step=0.0).install(mp)                 # every answer leaves dengue at 20%: nothing is convincing
+    s = Session(id="t"); r = drive(s, "fever")
+    while r.question:
+        r = answer_yes(s, r)
+    assert r.progress.stop_reason == "question_limit"
+    assert r.progress.low_confidence and r.wire()["progress"]["lowConfidence"] is True
+    assert "None of the 11 conditions stands out" in r.reply and "most likely conditions" not in r.reply
+    assert [c.shortlisted for c in r.candidates[:3]] == [True, True, True]      # the top ones are still listed
+    assert r.explanation and r.explanation[0].info                                # and still summarised
+    pdf = build_pdf(s); assert pdf.startswith(b"%PDF")
+
+
+def test_threshold_is_configurable(mp):
+    mp.setattr(config, "LOW_CONFIDENCE_THRESHOLD", 0.10)
+    FakeScorer(step=0.0).install(mp)
+    s = Session(id="t"); r = drive(s, "fever")
+    while r.question:
+        r = answer_yes(s, r)
+    assert not r.progress.low_confidence
 
 
 def test_no_discriminating_question(mp):

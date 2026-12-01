@@ -58,6 +58,8 @@ class CaseProgress(Camel):
     max_questions: int
     candidates_remaining: int
     stop_reason: Optional[StopReason] = None
+    # True when the questions ended and even the leading condition is below the low-confidence threshold.
+    low_confidence: bool = False
 
 
 class Source(Camel):
