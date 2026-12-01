@@ -10,6 +10,9 @@ MAX_QUESTIONS = int(os.getenv("AUFI_MAX_QUESTIONS", "12"))
 CONFIDENCE_THRESHOLD = float(os.getenv("AUFI_CONFIDENCE_THRESHOLD", "0.80"))
 # ... but never before this many questions, so a single sentence can't end the case.
 MIN_QUESTIONS = int(os.getenv("AUFI_MIN_QUESTIONS", "3"))
+# If the leading condition is still below this when the questions end, the result says no condition
+# stands out instead of naming a "most likely" one (e.g. every answer was No).
+LOW_CONFIDENCE_THRESHOLD = float(os.getenv("AUFI_LOW_CONFIDENCE_THRESHOLD", "0.40"))
 # How many top conditions go on to the RAG stage (report says 3 to 5).
 SHORTLIST_SIZE = int(os.getenv("AUFI_SHORTLIST_SIZE", "3"))
 # Conditions below this probability no longer count as "remaining" in the progress strip.

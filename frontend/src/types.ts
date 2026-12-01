@@ -44,6 +44,8 @@ export interface CaseProgress {
   candidatesRemaining: number;
   /** Set once the question loop has stopped. */
   stopReason?: StopReason;
+  /** The questions ended and no condition is a likely match (even the top one is low). */
+  lowConfidence?: boolean;
 }
 
 /** A retrieved guideline passage. Only real guideline text ever appears here. */

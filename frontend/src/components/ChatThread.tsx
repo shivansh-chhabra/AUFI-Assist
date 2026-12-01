@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CONDITIONS } from '../conditions';
 import QuestionStage from './QuestionStage';
 import ResultView from './ResultView';
 import CaseProgress from './CaseProgress';
@@ -9,6 +10,9 @@ import type { AnswerOption, ChatMessage, FollowUpQuestion, Source } from '../typ
 
 interface ChatThreadProps {
   messages: ChatMessage[];
+  /** Show the start screen instead of the describe-the-fever screen. */
+  showIntro?: boolean;
+  onBegin?: () => void;
   isLoading?: boolean;
   /** Reasoning-trace lines received so far for the in-flight message, in order. */
   liveSteps?: string[];
@@ -21,8 +25,10 @@ interface ChatThreadProps {
   reportUrl?: string;
 }
 
+const PREPARING_MS = 1900;
+
 export default function ChatThread({
-  messages, isLoading = false, liveSteps = [], onAnswer, onPickExample, onBack, direction, canGoBack, reportUrl,
+  messages, showIntro = false, onBegin, isLoading = false, liveSteps = [], onAnswer, onPickExample, onBack, direction, canGoBack, reportUrl,
 }: ChatThreadProps) {
   const [previewSource, setPreviewSource] = useState<Source | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -35,9 +41,70 @@ export default function ChatThread({
     else setPreviewSource(s);
   };
 
+  // When the questions end, hold a short "preparing results" screen before the result appears.
+  // `wasInCase` is only true if this screen watched the case run, so reopening a finished case
+  // shows the result straight away.
+  const wasInCase = useRef(false);
+  const [, rerender] = useState(0);
+  if (inCase) wasInCase.current = true;
+  else if (!finished) wasInCase.current = false;
+  const preparing = finished && wasInCase.current;
+
   useEffect(() => {
-    if (finished) topRef.current?.scrollIntoView({ block: 'start' });
-  }, [finished]);
+    if (!preparing) return;
+    const t = setTimeout(() => {
+      wasInCase.current = false;
+      rerender((n) => n + 1);
+    }, PREPARING_MS);
+    return () => clearTimeout(t);
+  }, [preparing]);
+
+  useEffect(() => {
+    if (finished && !preparing) topRef.current?.scrollIntoView({ block: 'start' });
+  }, [finished, preparing]);
+
+  // ---- start screen ----
+  if (showIntro && messages.length === 0 && !isLoading) {
+    return (
+      <>
+        <CaseProgress progress={undefined} />
+        <div className="thread thread--welcome">
+          <div className="intro">
+            <div className="intro-kicker">Acute undifferentiated fever</div>
+            <h2>Fever without a clear cause?</h2>
+            <p className="intro-lead">
+              A short questionnaire can help narrow down what it might be, and which tests are worth asking your doctor about.
+            </p>
+
+            <div className="intro-card">
+              <h3>What is the AUFI cluster?</h3>
+              <p>
+                Acute undifferentiated fever (AUFI) is a fever that began recently, usually within the last two weeks,
+                with no obvious source such as a chest infection or a skin wound. Early on, many different illnesses look
+                alike. In India a group of {CONDITIONS.length} conditions accounts for most of these fevers: malaria, dengue,
+                typhoid, scrub and murine typhus, leptospirosis, chikungunya, viral influenza-like illness, hepatitis A and E,
+                occult bacteraemia, rheumatic fever and TB.
+              </p>
+            </div>
+
+            <ol className="intro-steps">
+              <li><b>Describe the fever</b><span>In your own words, in a sentence or two.</span></li>
+              <li><b>Answer a few questions</b><span>One at a time, with yes, no or not sure. Up to 12.</span></li>
+              <li><b>Review the result</b><span>The likely conditions, recommended tests and a report you can download.</span></li>
+            </ol>
+
+            <button className="intro-cta" type="button" onClick={onBegin}>
+              Take the questionnaire
+            </button>
+            <p className="intro-note">
+              Based on ICMR and MoHFW guidelines. Nothing is saved after you close the session. This is decision support,
+              not a diagnosis.
+            </p>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   // ---- welcome ----
   if (messages.length === 0 && !isLoading) {
@@ -68,6 +135,19 @@ export default function ChatThread({
           </div>
         </div>
       </>
+    );
+  }
+
+  // ---- a short pause between the last answer and the result ----
+  if (preparing) {
+    return (
+      <div className="thread thread--welcome" role="status" aria-live="polite">
+        <div className="preparing">
+          <div className="preparing-ring" aria-hidden="true" />
+          <h2>Preparing your results</h2>
+          <p>Ranking the likely conditions and matching the recommended tests.</p>
+        </div>
+      </div>
     );
   }
 

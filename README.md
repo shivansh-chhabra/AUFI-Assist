@@ -10,11 +10,11 @@ This is a project prototype. It is **not a medical device and does not diagnose 
 
 ## How it works
 
-A case goes through three stages.
+A case opens on a short start screen explaining the AUFI cluster, then goes through three stages.
 
 1. **Scoring and questioning.** The opening description is turned into features with a small set of keyword rules. A Bernoulli naive Bayes model over a table of P(feature | condition) (`backend/data/scoring_table.csv`) gives a probability for each of the 11 conditions. The next question is always the one with the highest expected information gain, so the app asks what actually helps separate the leading candidates instead of walking through a fixed script.
 2. **Stop rule.** Questioning ends when the top condition reaches 80% probability (never before 3 questions), when 12 questions have been asked, or when no remaining question would tell the candidates apart. The top 3 conditions become the shortlist.
-3. **Result.** For the shortlist, recommended tests come from a fixed protocol written from ICMR and MoHFW documents, taking the day of fever into account (a test that is too early is marked as not valid yet, and one past its window, such as dengue NS1 after day 5, is left out). When the top conditions are close, the tests that tell them apart are added. Every one of the 11 conditions also gets a fixed, hand-written summary: what it is, what causes it, how it spreads and how to prevent it.
+3. **Result.** If even the top condition is below 40% (for example, every answer was No), the app does not name a "most likely" condition. It says that none stands out, still lists the closest matches with their low likelihoods, and advises seeing a doctor if the fever continues. Otherwise, for the shortlist, recommended tests come from a fixed protocol written from ICMR and MoHFW documents, taking the day of fever into account (a test that is too early is marked as not valid yet, and one past its window, such as dengue NS1 after day 5, is left out). When the top conditions are close, the tests that tell them apart are added. Every one of the 11 conditions also gets a fixed, hand-written summary: what it is, what causes it, how it spreads and how to prevent it.
 
 None of this is generated at run time. The summaries and the test protocol are plain JSON files, so the same case always gives the same result, instantly, and it works with no internet and no LLM.
 
@@ -96,6 +96,7 @@ Everything lives in `backend/app/config.py` and can be overridden with environme
 | `AUFI_MIN_QUESTIONS` | 3 | Never stop on confidence before this many |
 | `AUFI_CONFIDENCE_THRESHOLD` | 0.80 | Stop once the leading condition reaches this |
 | `AUFI_SHORTLIST_SIZE` | 3 | How many conditions get tests in the result |
+| `AUFI_LOW_CONFIDENCE_THRESHOLD` | 0.40 | If the top condition is still below this when questioning ends, the result says no condition stands out |
 | `AUFI_REMAINING_FLOOR` | 0.05 | Below this a condition no longer counts as "remaining" |
 | `AUFI_CLOSE_MARGIN` | 0.10 | Conditions this close are a "close call"; differentiating tests are added |
 | `AUFI_TESTS_FROM_PROTOCOL` | 1 | Set to 0 to stop using the fixed test protocol |

@@ -39,6 +39,8 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
   const [activeConversationId, setActiveConversationId] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // False until the person presses the button on the start screen (reset for every new case).
+  const [begun, setBegun] = useState(false);
   const [liveSteps, setLiveSteps] = useState<string[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
@@ -82,7 +84,8 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
   }, []);
 
   const { awaitingAnswer, inCase, finished, progress } = deriveCase(messages);
-  const showComposer = !inCase || (!awaitingAnswer && !isLoading);
+  const showIntro = messages.length === 0 && !isLoading && !begun;
+  const showComposer = !showIntro && (!inCase || (!awaitingAnswer && !isLoading));
   const canGoBack = !USE_MOCK_DATA && !isLoading && awaitingAnswer && (progress?.questionsAsked ?? 0) > 0;
 
   const handleSend = async (text: string, answer?: AnswerPayload) => {
@@ -165,6 +168,7 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
   const handleSelectConversation = (id: string) => {
     setActiveConversationId(id);
     setMessages([]);
+    setBegun(false);
     fetchConversationHistory(id).then(setMessages);
   };
 
@@ -173,6 +177,7 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
     setConversations((prev) => [newConv, ...prev]);
     setActiveConversationId(newConv.id);
     setMessages([]);
+    setBegun(false);
     // Backend wiring: POST /conversations to persist the new conversation.
   };
 
@@ -187,6 +192,7 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
         } else {
           setActiveConversationId('');
           setMessages([]);
+          setBegun(false);
         }
       }
       return next;
@@ -212,6 +218,8 @@ export default function App({ onGoHome }: { onGoHome?: () => void }) {
         <HeaderControls theme={theme} toggleTheme={toggleTheme} />
         <ChatThread
           messages={messages}
+          showIntro={showIntro}
+          onBegin={() => setBegun(true)}
           isLoading={isLoading}
           liveSteps={liveSteps}
           onAnswer={handleQuickAnswer}
